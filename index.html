@@ -1,0 +1,865 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Partition Problem Visualizer</title>
+  <style>
+    :root {
+      --bg: #081421;
+      --panel: #10263b;
+      --card: rgba(16, 38, 59, 0.88);
+      --text: #eef6ff;
+      --muted: #a9c4df;
+      --accent: #58c4dd;
+      --accent-2: #ffb84d;
+      --accent-3: #9ee37d;
+      --danger: #ff7d7d;
+      --border: rgba(194, 225, 255, 0.16);
+      --shadow: 0 20px 50px rgba(0, 0, 0, 0.28);
+      --radius: 18px;
+      --font-display: "Trebuchet MS", "Segoe UI", sans-serif;
+      --font-body: "Verdana", "Segoe UI", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: var(--font-body);
+      color: var(--text);
+      background:
+        radial-gradient(circle at top left, rgba(88, 196, 221, 0.18), transparent 30%),
+        radial-gradient(circle at bottom right, rgba(255, 184, 77, 0.18), transparent 32%),
+        linear-gradient(140deg, #05101a 0%, #0b1f31 48%, #061019 100%);
+    }
+    .shell { width: min(1500px, calc(100vw - 28px)); margin: 14px auto; display: grid; grid-template-columns: 360px 1fr; gap: 16px; }
+    .panel, .card { background: var(--card); backdrop-filter: blur(10px); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); }
+    .sidebar { position: sticky; top: 14px; align-self: start; padding: 18px; display: flex; flex-direction: column; gap: 14px; }
+    .main { display: flex; flex-direction: column; gap: 16px; }
+    h1, h2, h3 { margin: 0 0 10px; font-family: var(--font-display); letter-spacing: 0.02em; }
+    h1 { font-size: 1.85rem; line-height: 1.1; }
+    h2 { font-size: 1.18rem; }
+    h3 { font-size: 1rem; }
+    p { margin: 0; color: var(--muted); line-height: 1.55; }
+    .hero { padding: 18px; overflow: hidden; position: relative; }
+    .hero::after { content: ""; position: absolute; inset: auto -80px -80px auto; width: 220px; height: 220px; background: radial-gradient(circle, rgba(255, 184, 77, 0.25), transparent 70%); pointer-events: none; }
+    .pill-row, .legend, .stat-grid, .compare-grid, .proof-grid, .example-grid, .dashboard-grid, .viz-grid, .three-grid { display: grid; gap: 12px; }
+    .pill-row { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 16px; }
+    .pill, .metric, .mini-card, .concept, .overview-card, .note-card { padding: 14px; border-radius: 14px; background: rgba(255, 255, 255, 0.04); border: 1px solid var(--border); }
+    .pill strong, .metric strong, .mini-card strong, .concept strong, .overview-card strong, .note-card strong { display: block; color: var(--text); margin-bottom: 4px; }
+    label { display: block; margin-bottom: 6px; color: var(--text); font-size: 0.93rem; }
+    textarea, select, input[type="range"] { width: 100%; }
+    textarea, select { border: 1px solid var(--border); background: rgba(5, 16, 26, 0.8); color: var(--text); border-radius: 12px; padding: 12px; font: inherit; }
+    textarea { resize: vertical; min-height: 86px; }
+    .control-group, .card { padding: 16px; }
+    .button-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    button { border: 1px solid transparent; border-radius: 12px; padding: 11px 12px; background: linear-gradient(135deg, #1f5b85, #2d93a8); color: white; cursor: pointer; font: inherit; transition: transform 0.18s ease, filter 0.18s ease, opacity 0.18s ease; }
+    button.secondary { background: linear-gradient(135deg, #5e6f83, #3d4d63); }
+    button.warning { background: linear-gradient(135deg, #9f6a18, #d49023); }
+    button.success { background: linear-gradient(135deg, #2d7f4c, #48a86a); }
+    button.danger { background: linear-gradient(135deg, #8e3c43, #ca5c67); }
+    button:disabled { opacity: 0.55; cursor: not-allowed; transform: none; }
+    button:hover:not(:disabled) { transform: translateY(-1px); filter: brightness(1.06); }
+    .inline-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 10px; }
+    .badge { display: inline-flex; align-items: center; gap: 6px; font-size: 0.84rem; padding: 7px 10px; border-radius: 999px; background: rgba(255, 255, 255, 0.06); border: 1px solid var(--border); color: var(--text); }
+    .legend { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .legend-item { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 0.88rem; }
+    .swatch { width: 14px; height: 14px; border-radius: 4px; }
+    .dashboard-grid { grid-template-columns: 1.35fr 1fr; }
+    .stat-grid, .compare-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .viz-grid, .proof-grid, .example-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .three-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .bars { display: flex; align-items: end; gap: 8px; min-height: 230px; padding: 14px 8px 8px; border-radius: 16px; background: linear-gradient(180deg, rgba(255,255,255,0.05), rgba(255,255,255,0.02)); border: 1px solid var(--border); }
+    .bar-wrap { flex: 1; text-align: center; min-width: 0; }
+    .bar { width: 100%; border-radius: 14px 14px 6px 6px; background: linear-gradient(180deg, var(--accent), #1d849a); position: relative; transition: height 0.35s ease, opacity 0.35s ease, transform 0.35s ease; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.08); }
+    .bar.active { outline: 3px solid rgba(255, 184, 77, 0.82); transform: translateY(-4px); }
+    .bar.in-left { background: linear-gradient(180deg, #7fd46a, #4d9b3c); }
+    .bar.in-right { background: linear-gradient(180deg, #ffb84d, #c77f0f); }
+    .bar-label { margin-top: 8px; font-size: 0.8rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .table-wrap, .list-wrap, .proof-box, .code-box, .chart-wrap, .explanation { border-radius: 16px; border: 1px solid var(--border); background: rgba(255,255,255,0.04); padding: 14px; }
+    .dp-table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
+    .dp-table th, .dp-table td { border: 1px solid rgba(194, 225, 255, 0.1); text-align: center; padding: 6px; min-width: 34px; }
+    .dp-table td.reachable { background: rgba(126, 219, 103, 0.22); }
+    .dp-table td.focus { outline: 2px solid rgba(255, 184, 77, 0.9); }
+    .dp-table td.target { background: rgba(88, 196, 221, 0.22); }
+    .diff-list { display: flex; flex-wrap: wrap; gap: 8px; min-height: 54px; }
+    .chip { padding: 8px 10px; border-radius: 999px; background: rgba(255,255,255,0.08); border: 1px solid var(--border); font-size: 0.88rem; }
+    .chip.emphasis { background: rgba(255, 184, 77, 0.16); border-color: rgba(255, 184, 77, 0.45); color: #ffd999; }
+    .pseudo-line { padding: 6px 9px; border-radius: 10px; color: var(--muted); font-family: "Consolas", "Courier New", monospace; font-size: 0.82rem; line-height: 1.4; white-space: pre-wrap; }
+    .pseudo-line.active { background: rgba(88, 196, 221, 0.14); color: var(--text); border: 1px solid rgba(88, 196, 221, 0.34); }
+    .status-box { padding: 12px; border-radius: 14px; background: rgba(255,255,255,0.04); border: 1px solid var(--border); color: var(--text); }
+    details { border: 1px solid var(--border); border-radius: 14px; padding: 12px 14px; background: rgba(255,255,255,0.03); }
+    summary { cursor: pointer; font-weight: 700; color: var(--text); }
+    .chart { width: 100%; height: 240px; display: block; }
+    .mini-chart { width: 100%; height: 120px; display: block; margin-top: 8px; }
+    .proof-arrow { display: flex; justify-content: center; align-items: center; font-size: 1.5rem; color: var(--accent-2); min-height: 20px; }
+    .flow-diagram { width: 100%; height: 180px; display: block; }
+    .callout-good { color: var(--accent-3); }
+    .callout-warn { color: var(--accent-2); }
+    .callout-bad { color: var(--danger); }
+    .proof-sentence { margin-top: 8px; font-size: 0.92rem; color: var(--text); }
+    .footer-note { text-align: center; font-size: 0.86rem; color: var(--muted); margin: 6px 0 20px; }
+    @media (max-width: 1180px) { .shell, .dashboard-grid, .viz-grid, .proof-grid, .example-grid, .three-grid { grid-template-columns: 1fr; } .sidebar { position: static; } }
+    @media (max-width: 760px) { .shell { width: min(100vw - 16px, 100%); margin: 8px auto; gap: 10px; } .pill-row, .stat-grid, .compare-grid, .legend, .button-grid, .three-grid { grid-template-columns: 1fr 1fr; } }
+    @media (max-width: 560px) { .pill-row, .stat-grid, .compare-grid, .legend, .button-grid, .three-grid { grid-template-columns: 1fr; } h1 { font-size: 1.55rem; } }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <aside class="panel sidebar">
+      <div>
+        <h1>Partition Problem</h1>
+        <p>Explore NP-completeness, exact algorithms, and heuristics in one teaching-ready interactive tool.</p>
+      </div>
+      <div class="control-group">
+        <label for="numberInput">Input multiset of positive integers</label>
+        <textarea id="numberInput">3, 1, 1, 2, 2, 1</textarea>
+        <div class="inline-row" style="margin-top:10px;">
+          <span class="badge">Total sum: <strong id="sumBadge">10</strong></span>
+          <span class="badge">Target: <strong id="targetBadge">5</strong></span>
+        </div>
+      </div>
+      <div class="control-group">
+        <label for="presetSelect">Preset example</label>
+        <select id="presetSelect">
+          <option value="3,1,1,2,2,1">Balanced small: 3, 1, 1, 2, 2, 1</option>
+          <option value="8,7,6,5,4">Heuristic can miss: 8, 7, 6, 5, 4</option>
+          <option value="10,10,9,8,6,3,2">Larger exact example: 10, 10, 9, 8, 6, 3, 2</option>
+          <option value="11,8,7,6,5,4,3">Odd total example: 11, 8, 7, 6, 5, 4, 3</option>
+        </select>
+      </div>
+      <div class="control-group">
+        <label for="algorithmSelect">Primary algorithm view</label>
+        <select id="algorithmSelect">
+          <option value="bruteforce">Brute Force</option>
+          <option value="dp" selected>Dynamic Programming</option>
+          <option value="kk">Karmarkar-Karp</option>
+          <option value="comparison">Comparison Mode</option>
+        </select>
+      </div>
+      <div class="control-group">
+        <div class="inline-row">
+          <label for="speedRange" style="margin:0;">Animation speed</label>
+          <span class="badge"><span id="speedLabel">1.0x</span></span>
+        </div>
+        <input id="speedRange" type="range" min="0.25" max="2.5" step="0.25" value="1">
+      </div>
+      <div class="control-group">
+        <div class="button-grid">
+          <button id="buildBtn" class="success">Build Steps</button>
+          <button id="stepBtn">Step</button>
+          <button id="playBtn">Play</button>
+          <button id="pauseBtn" class="warning">Pause</button>
+          <button id="resetBtn" class="secondary">Reset</button>
+          <button id="exampleBtn" class="danger">Load Preset</button>
+        </div>
+      </div>
+      <div class="control-group">
+        <div class="inline-row">
+          <span class="badge">Step: <strong id="stepCounter">0 / 0</strong></span>
+          <span class="badge">Ops: <strong id="opsCounter">0</strong></span>
+        </div>
+        <div class="status-box" id="statusBox">Ready. Build steps to begin.</div>
+      </div>
+      <details open>
+        <summary>Worked Example</summary>
+        <p style="margin-top:10px;">For {3, 1, 1, 2, 2, 1}, total = 10, so we search for subset sum 5. One valid partition is {3, 1, 1} and {2, 2, 1}.</p>
+      </details>
+      <details>
+        <summary>Key Concepts</summary>
+        <p style="margin-top:10px;">Partition asks whether we can split the set into equal-sum halves. This is equivalent to deciding whether some subset sums to total/2.</p>
+      </details>
+    </aside>
+
+    <main class="main">
+      <section class="card hero">
+        <h2>Interactive Analysis</h2>
+        <p>This page combines proof structure, visual execution, exact algorithms, and a heuristic comparison.</p>
+        <div class="pill-row">
+          <div class="pill"><strong>CLO-5</strong>NP membership, reduction from Subset Sum, and correctness arguments.</div>
+          <div class="pill"><strong>CLO-4</strong>Brute force, DP, and Karmarkar-Karp visualized side by side.</div>
+          <div class="pill"><strong>CLO-3</strong>Design choices, recurrence logic, heuristic intuition, and trade-offs.</div>
+        </div>
+      </section>
+      <section class="card">
+        <details open>
+          <summary>Project Overview</summary>
+          <div class="three-grid" style="margin-top:12px;">
+            <div class="overview-card"><strong>Problem</strong>Given positive integers, decide whether we can split them into two subsets with equal total sum.</div>
+            <div class="overview-card"><strong>Exact Algorithms</strong>Brute force checks every partition, while dynamic programming solves the equivalent subset-sum target of total/2.</div>
+            <div class="overview-card"><strong>Heuristic</strong>Karmarkar-Karp is fast and intuitive for large instances, but it may return a larger imbalance than the optimal answer.</div>
+          </div>
+        </details>
+      </section>
+      <section class="dashboard-grid">
+        <div class="card">
+          <div class="inline-row">
+            <h2>Visualization</h2>
+            <span class="badge" id="modeBadge">DP View</span>
+          </div>
+          <div class="legend" style="margin-bottom:12px;">
+            <div class="legend-item"><span class="swatch" style="background:var(--accent);"></span> Current value</div>
+            <div class="legend-item"><span class="swatch" style="background:var(--accent-3);"></span> Left subset</div>
+            <div class="legend-item"><span class="swatch" style="background:var(--accent-2);"></span> Right subset</div>
+            <div class="legend-item"><span class="swatch" style="background:var(--danger);"></span> Imbalance / mismatch</div>
+          </div>
+          <div class="viz-grid">
+            <div class="table-wrap">
+              <h3>Subset Bars</h3>
+              <div class="bars" id="barsView"></div>
+            </div>
+            <div class="list-wrap">
+              <h3>Karmarkar-Karp Differencing</h3>
+              <div class="diff-list" id="kkList"></div>
+            </div>
+          </div>
+          <div class="table-wrap" style="margin-top:12px;">
+            <div class="inline-row">
+              <h3>Dynamic Programming Table</h3>
+              <span class="badge" id="dpProgressBadge">row 0, sum 0</span>
+            </div>
+            <div id="dpTableContainer"></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="inline-row">
+            <h2>Pseudocode</h2>
+            <span class="badge" id="activeAlgoBadge">Dynamic Programming</span>
+          </div>
+          <div class="code-box" id="pseudocodeBox"></div>
+          <div class="explanation" style="margin-top:12px;">
+            <h3>Step Explanation</h3>
+            <p id="stepExplanation">Choose an algorithm and build steps. Explanations will use the current input values.</p>
+          </div>
+          <div class="three-grid" style="margin-top:12px;">
+            <div class="note-card">
+              <strong>NO Solution Message</strong>
+              <p id="noSolutionBox">If no equal partition exists, the tool will explain that the total is odd or that the exact half-sum is unreachable.</p>
+            </div>
+            <div class="note-card">
+              <strong>K-K Explanation</strong>
+              <p id="kkExplainBox">Karmarkar-Karp keeps cancelling the two largest values, which is fast but not always globally optimal.</p>
+            </div>
+            <div class="note-card">
+              <strong>Small Proof Sentence</strong>
+              <p id="proofSentenceBox">Partition is in NP because a proposed subset can be verified by summing both sides in polynomial time.</p>
+            </div>
+          </div>
+          <div class="stat-grid" style="margin-top:12px;">
+            <div class="metric"><strong>Brute force</strong><span id="bfMetric">Subset checks: 0</span></div>
+            <div class="metric"><strong>DP</strong><span id="dpMetric">Table cells: 0</span></div>
+            <div class="metric"><strong>K-K</strong><span id="kkMetric">Differencing steps: 0</span></div>
+            <div class="metric"><strong>Best imbalance</strong><span id="imbalanceMetric">0</span></div>
+          </div>
+        </div>
+      </section>
+      <section class="card">
+        <div class="inline-row">
+          <h2>Comparison Mode</h2>
+          <span class="badge">Exact vs Practical</span>
+        </div>
+        <div class="compare-grid">
+          <div class="mini-card"><strong>Brute force exact</strong><span id="compareBf">Build steps to compute.</span></div>
+          <div class="mini-card"><strong>DP exact</strong><span id="compareDp">Build steps to compute.</span></div>
+          <div class="mini-card"><strong>Karmarkar-Karp heuristic</strong><span id="compareKk">Build steps to compute.</span></div>
+          <div class="mini-card"><strong>Takeaway</strong><span id="compareTakeaway">The heuristic is fast, but it can be suboptimal.</span></div>
+        </div>
+        <div class="three-grid" style="margin-top:12px;">
+          <div class="mini-card">
+            <strong>Brute Force Split</strong>
+            <span id="compareBfSplit">Waiting for a run.</span>
+            <svg id="bfMiniChart" class="mini-chart" viewBox="0 0 220 120" preserveAspectRatio="none"></svg>
+          </div>
+          <div class="mini-card">
+            <strong>DP Split</strong>
+            <span id="compareDpSplit">Waiting for a run.</span>
+            <svg id="dpMiniChart" class="mini-chart" viewBox="0 0 220 120" preserveAspectRatio="none"></svg>
+          </div>
+          <div class="mini-card">
+            <strong>Heuristic Quality</strong>
+            <span id="compareQuality">Waiting for a run.</span>
+            <p id="compareCounterexample" style="margin-top:8px;">Preset <span class="callout-warn">8, 7, 6, 5, 4</span> is useful for showing that a heuristic can be fast yet still miss the optimal grouping.</p>
+          </div>
+        </div>
+      </section>
+      <section class="card">
+        <div class="inline-row">
+          <h2>Growth Curve</h2>
+          <span class="badge">Operations vs input size</span>
+        </div>
+        <div class="chart-wrap">
+          <svg id="growthChart" class="chart" viewBox="0 0 720 240" preserveAspectRatio="none"></svg>
+        </div>
+      </section>
+      <section class="card">
+        <h2>NP-Completeness Proof Structure</h2>
+        <div class="proof-grid" style="margin-top:12px;">
+          <div class="proof-box"><h3>1. Partition is in NP</h3><p>A certificate is a proposed subset S1. The verifier computes sum(S1) and sum(S \ S1), then accepts exactly when the two sums are equal. Summing and comparing integers is polynomial in the input size, so Partition is in NP.</p></div>
+          <div class="proof-box"><h3>2. Reduce from Subset Sum</h3><p>Given a Subset Sum instance (S, t) with &sigma; = sum(S), build P = {2a1, 2a2, ..., 2an, 2&sigma; - 2t + 1, 2t + 1}. The doubled values are all even, while the two new gadget values are odd. This forces any equal partition to encode a subset summing to t.</p></div>
+        </div>
+        <p class="proof-sentence"><strong>Short proof line:</strong> Subset Sum can be transformed into Partition in polynomial time, and the transformed instance has an equal split exactly when the original instance has a subset summing to t.</p>
+        <div class="proof-arrow">&darr;</div>
+        <div class="proof-grid">
+          <div class="proof-box"><h3>Forward Direction</h3><p>If A &sube; S sums to t, then the side containing {2a : a in S \ A} together with 2t + 1 has sum 2(&sigma; - t) + (2t + 1) = 2&sigma; + 1. The other side contains {2a : a in A} together with 2&sigma; - 2t + 1 and also sums to 2t + (2&sigma; - 2t + 1) = 2&sigma; + 1. So P is a YES-instance of Partition.</p></div>
+          <div class="proof-box"><h3>Backward Direction</h3><p>If P has an equal partition, each side must sum to 2&sigma; + 1. Because that target is odd and all doubled input numbers are even, each side must contain exactly one of the two odd gadget values. The side containing 2&sigma; - 2t + 1 must also contain doubled numbers totaling 2t, which correspond to an original subset summing to t. Hence the Subset Sum instance is YES.</p></div>
+        </div>
+        <div class="proof-grid" style="margin-top:12px;">
+          <div class="proof-box"><h3>Polynomial Time</h3><p>The reduction doubles each original number, computes &sigma;, and appends two gadget values. That requires only linear-time arithmetic and list construction, so the reduction is polynomial.</p></div>
+          <div class="proof-box"><h3>Reduction Diagram</h3><svg id="reductionDiagram" class="flow-diagram" viewBox="0 0 520 180" preserveAspectRatio="none"></svg></div>
+        </div>
+      </section>
+      <section class="card">
+        <h2>Algorithm Design Notes</h2>
+        <div class="example-grid" style="margin-top:12px;">
+          <div class="concept"><strong>Brute Force</strong>Enumerate all subsets and check the difference between the two subset sums. This is exact, but it requires exponential time O(2^n).</div>
+          <div class="concept"><strong>Dynamic Programming</strong>Let dp[i][s] mean whether sum s is reachable using the first i values. The answer is whether dp[n][total/2] is true when the total is even.</div>
+          <div class="concept"><strong>Karmarkar-Karp Heuristic</strong>Repeatedly replace the two largest values a and b with |a - b|. This greedily tries to cancel large loads early and usually gives a good partition fast.</div>
+          <div class="concept"><strong>Trade-off</strong>DP is exact and practical when the target sum is not too large. K-K is much faster for big numbers but may miss the optimal partition.</div>
+        </div>
+        <div class="three-grid" style="margin-top:12px;">
+          <div class="concept"><strong>DP Recurrence</strong>dp[i][s] is true if dp[i-1][s] was already true, or if s >= ai and dp[i-1][s-ai] was true.</div>
+          <div class="concept"><strong>Greedy Intuition</strong>Karmarkar-Karp tries to cancel the largest loads first so the remaining residue becomes as small as possible.</div>
+          <div class="concept"><strong>Counterexample Idea</strong>A locally smart cancellation can block a globally better grouping. That is why the heuristic needs comparison against exact methods.</div>
+        </div>
+        <div class="three-grid" style="margin-top:12px;">
+          <div class="note-card">
+            <strong>Counterexample</strong>
+            <p id="counterexampleBox">Try preset 8, 7, 6, 5, 4. Use it to discuss whether the heuristic matches the exact methods on that input.</p>
+          </div>
+          <div class="note-card">
+            <strong>Reduction Diagram Meaning</strong>
+            <p id="reductionExplainBox">The diagram shows how we convert a Subset Sum instance into a Partition instance using doubled values and two gadget numbers.</p>
+          </div>
+          <div class="note-card">
+            <strong>Presentation Sentence</strong>
+            <p id="presentationLineBox">DP is exact when the target sum is manageable; Karmarkar-Karp is faster but may sacrifice optimality.</p>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+  <script>
+    const state = { numbers: [], total: 0, target: 0, algorithm: "dp", steps: [], stepIndex: -1, playing: false, timer: null, speed: 1, results: null };
+    const el = {
+      numberInput: document.getElementById("numberInput"),
+      presetSelect: document.getElementById("presetSelect"),
+      algorithmSelect: document.getElementById("algorithmSelect"),
+      speedRange: document.getElementById("speedRange"),
+      speedLabel: document.getElementById("speedLabel"),
+      buildBtn: document.getElementById("buildBtn"),
+      stepBtn: document.getElementById("stepBtn"),
+      playBtn: document.getElementById("playBtn"),
+      pauseBtn: document.getElementById("pauseBtn"),
+      resetBtn: document.getElementById("resetBtn"),
+      exampleBtn: document.getElementById("exampleBtn"),
+      sumBadge: document.getElementById("sumBadge"),
+      targetBadge: document.getElementById("targetBadge"),
+      stepCounter: document.getElementById("stepCounter"),
+      opsCounter: document.getElementById("opsCounter"),
+      statusBox: document.getElementById("statusBox"),
+      barsView: document.getElementById("barsView"),
+      kkList: document.getElementById("kkList"),
+      dpTableContainer: document.getElementById("dpTableContainer"),
+      dpProgressBadge: document.getElementById("dpProgressBadge"),
+      pseudocodeBox: document.getElementById("pseudocodeBox"),
+      stepExplanation: document.getElementById("stepExplanation"),
+      noSolutionBox: document.getElementById("noSolutionBox"),
+      kkExplainBox: document.getElementById("kkExplainBox"),
+      proofSentenceBox: document.getElementById("proofSentenceBox"),
+      bfMetric: document.getElementById("bfMetric"),
+      dpMetric: document.getElementById("dpMetric"),
+      kkMetric: document.getElementById("kkMetric"),
+      imbalanceMetric: document.getElementById("imbalanceMetric"),
+      compareBf: document.getElementById("compareBf"),
+      compareDp: document.getElementById("compareDp"),
+      compareKk: document.getElementById("compareKk"),
+      compareTakeaway: document.getElementById("compareTakeaway"),
+      compareBfSplit: document.getElementById("compareBfSplit"),
+      compareDpSplit: document.getElementById("compareDpSplit"),
+      compareQuality: document.getElementById("compareQuality"),
+      compareCounterexample: document.getElementById("compareCounterexample"),
+      counterexampleBox: document.getElementById("counterexampleBox"),
+      reductionExplainBox: document.getElementById("reductionExplainBox"),
+      presentationLineBox: document.getElementById("presentationLineBox"),
+      bfMiniChart: document.getElementById("bfMiniChart"),
+      dpMiniChart: document.getElementById("dpMiniChart"),
+      growthChart: document.getElementById("growthChart"),
+      reductionDiagram: document.getElementById("reductionDiagram"),
+      modeBadge: document.getElementById("modeBadge"),
+      activeAlgoBadge: document.getElementById("activeAlgoBadge")
+    };
+
+    const pseudocode = {
+      bruteforce: [
+        "1. bestDiff <- infinity",
+        "2. for each mask from 0 to 2^n - 1",
+        "3.   compute leftSum and rightSum",
+        "4.   diff <- |leftSum - rightSum|",
+        "5.   if diff < bestDiff, update best solution",
+        "6. return best solution"
+      ],
+      dp: [
+        "1. target <- total / 2",
+        "2. dp[0][0] <- true",
+        "3. for i from 1 to n",
+        "4.   for s from 0 to target",
+        "5.     dp[i][s] <- dp[i-1][s] OR dp[i-1][s-a[i]]",
+        "6. reconstruct subset if dp[n][target] is true"
+      ],
+      kk: [
+        "1. sort numbers descending",
+        "2. while more than one number remains",
+        "3.   remove two largest values a and b",
+        "4.   insert |a - b| back into the list",
+        "5.   re-sort descending",
+        "6. final remaining value is the imbalance"
+      ]
+    };
+
+    function parseInput() {
+      const raw = el.numberInput.value.trim();
+      const parts = raw.split(/[\s,]+/).filter(Boolean);
+      const numbers = parts.map(Number).filter(Number.isFinite).map(n => Math.floor(Math.abs(n))).filter(n => n > 0);
+      state.numbers = numbers;
+      state.total = numbers.reduce((sum, value) => sum + value, 0);
+      state.target = Math.floor(state.total / 2);
+      el.sumBadge.textContent = state.total;
+      el.targetBadge.textContent = state.total % 2 === 0 ? state.target : state.target + " (floor)";
+      return numbers;
+    }
+
+    function labelForMode(mode) {
+      return ({ bruteforce: "Brute Force", dp: "Dynamic Programming", kk: "Karmarkar-Karp", comparison: "Comparison Mode" })[mode] || mode;
+    }
+
+    function maskToPartition(numbers, mask) {
+      const left = [];
+      const right = [];
+      let leftSum = 0;
+      let rightSum = 0;
+      for (let i = 0; i < numbers.length; i++) {
+        if (mask & (1 << i)) {
+          left.push(numbers[i]);
+          leftSum += numbers[i];
+        } else {
+          right.push(numbers[i]);
+          rightSum += numbers[i];
+        }
+      }
+      return { left, right, leftSum, rightSum, diff: Math.abs(leftSum - rightSum) };
+    }
+
+    function solveBruteForce(numbers) {
+      let best = null;
+      let operations = 0;
+      const steps = [{ type: "bruteforce", pseudo: 1, message: "Initialize the best difference to infinity before exploring subsets.", ops: 0 }];
+
+      function dfs(index, left, right, leftSum, rightSum) {
+        if (index === numbers.length) {
+          operations++;
+          const diff = Math.abs(leftSum - rightSum);
+          const improved = !best || diff < best.diff;
+          if (improved) {
+            best = { left: left.slice(), right: right.slice(), leftSum, rightSum, diff };
+          }
+          if (operations <= 32 || improved) {
+            steps.push({
+              type: "bruteforce",
+              pseudo: improved ? 5 : 4,
+              left: left.slice(),
+              right: right.slice(),
+              leftSum,
+              rightSum,
+              diff,
+              bestDiff: best.diff,
+              message: improved ? "This subset improves the best partition seen so far." : "Check the current subset and compare its imbalance with the best known answer.",
+              ops: operations
+            });
+          }
+          return;
+        }
+
+        left.push(numbers[index]);
+        dfs(index + 1, left, right, leftSum + numbers[index], rightSum);
+        left.pop();
+
+        right.push(numbers[index]);
+        dfs(index + 1, left, right, leftSum, rightSum + numbers[index]);
+        right.pop();
+      }
+
+      dfs(0, [], [], 0, 0);
+      if (steps.length > 1 && steps[steps.length - 1].ops !== operations) {
+        steps.push({
+          type: "bruteforce",
+          pseudo: 6,
+          left: best.left,
+          right: best.right,
+          leftSum: best.leftSum,
+          rightSum: best.rightSum,
+          diff: best.diff,
+          message: "All subsets have been checked, so this is the optimal partition.",
+          ops: operations
+        });
+      }
+      return { best, steps, operations };
+    }
+
+    function solveDP(numbers) {
+      const total = numbers.reduce((a, b) => a + b, 0);
+      const even = total % 2 === 0;
+      const target = Math.floor(total / 2);
+      const n = numbers.length;
+      const dp = Array.from({ length: n + 1 }, () => Array(target + 1).fill(false));
+      const take = Array.from({ length: n + 1 }, () => Array(target + 1).fill(false));
+      const steps = [];
+      dp[0][0] = true;
+      steps.push({ type: "dp", pseudo: 2, row: 0, col: 0, table: dp.map(r => r.slice()), message: "Start with dp[0][0] = true because sum 0 is reachable with no values.", ops: 1 });
+      let ops = 1;
+      for (let i = 1; i <= n; i++) {
+        for (let s = 0; s <= target; s++) {
+          dp[i][s] = dp[i - 1][s];
+          if (s >= numbers[i - 1] && dp[i - 1][s - numbers[i - 1]]) {
+            dp[i][s] = true;
+            take[i][s] = true;
+          }
+          ops++;
+          if (n <= 10 && target <= 20) {
+            steps.push({
+              type: "dp",
+              pseudo: 5,
+              row: i,
+              col: s,
+              table: dp.map(r => r.slice()),
+              value: numbers[i - 1],
+              message: `Process value ${numbers[i - 1]} for candidate sum ${s}. Reachability comes from skipping or taking the value.`,
+              ops
+            });
+          }
+        }
+      }
+      let chosenTarget = -1;
+      for (let s = target; s >= 0; s--) if (dp[n][s]) { chosenTarget = s; break; }
+      const left = [];
+      const used = new Array(n).fill(false);
+      let s = chosenTarget;
+      for (let i = n; i >= 1; i--) {
+        if (take[i][s]) {
+          left.push(numbers[i - 1]);
+          used[i - 1] = true;
+          s -= numbers[i - 1];
+        }
+      }
+      const right = numbers.filter((_, idx) => !used[idx]);
+      const leftSum = left.reduce((a, b) => a + b, 0);
+      const rightSum = right.reduce((a, b) => a + b, 0);
+      steps.push({
+        type: "dp",
+        pseudo: 6,
+        row: n,
+        col: chosenTarget,
+        table: dp.map(r => r.slice()),
+        left,
+        right,
+        leftSum,
+        rightSum,
+        diff: Math.abs(leftSum - rightSum),
+        message: even && dp[n][target] ? "The exact half-sum is reachable, so an equal partition exists." : "The exact half-sum is unreachable, so we show the closest subset below total/2.",
+        ops
+      });
+      return { exact: even && dp[n][target], best: { left, right, leftSum, rightSum, diff: Math.abs(leftSum - rightSum), target: chosenTarget }, table: dp, steps, operations: ops };
+    }
+
+    function solveKarmarkarKarp(numbers) {
+      let list = numbers.slice().sort((a, b) => b - a);
+      const steps = [{ type: "kk", pseudo: 1, list: list.slice(), message: "Sort descending so the two largest loads are handled first.", ops: 1 }];
+      let ops = 1;
+      while (list.length > 1) {
+        const [a, b] = list.splice(0, 2);
+        const diff = Math.abs(a - b);
+        list.push(diff);
+        list.sort((x, y) => y - x);
+        ops++;
+        steps.push({ type: "kk", pseudo: 4, list: list.slice(), pair: [a, b], diff, message: `Replace the two largest values ${a} and ${b} with ${diff}.`, ops });
+      }
+      return { imbalance: list[0] || 0, steps, operations: ops };
+    }
+
+    function buildAllResults(numbers) {
+      return { bf: solveBruteForce(numbers), dp: solveDP(numbers), kk: solveKarmarkarKarp(numbers) };
+    }
+
+    function choosePrimarySteps() {
+      if (!state.results) return [];
+      if (state.algorithm === "bruteforce") return state.results.bf.steps;
+      if (state.algorithm === "kk") return state.results.kk.steps;
+      if (state.algorithm === "comparison") {
+        return [
+          { type: "comparison", pseudo: null, message: "Comparison mode summarizes all three approaches on the same instance.", ops: state.results.bf.operations + state.results.dp.operations + state.results.kk.operations },
+          ...state.results.dp.steps.slice(-1),
+          ...state.results.kk.steps.slice(0, Math.min(3, state.results.kk.steps.length)),
+          ...state.results.bf.steps.slice(-2)
+        ];
+      }
+      return state.results.dp.steps;
+    }
+    function renderBars(numbers, step) {
+      const countsLeft = {};
+      const countsRight = {};
+      (step && Array.isArray(step.left) ? step.left : []).forEach(v => { countsLeft[v] = (countsLeft[v] || 0) + 1; });
+      (step && Array.isArray(step.right) ? step.right : []).forEach(v => { countsRight[v] = (countsRight[v] || 0) + 1; });
+      const maxValue = Math.max(...numbers, 1);
+      el.barsView.innerHTML = numbers.map((value, index) => {
+        const active = step && step.value === value && step.row === index + 1;
+        let subsetClass = "";
+        if (countsLeft[value]) { subsetClass = "in-left"; countsLeft[value]--; }
+        else if (countsRight[value]) { subsetClass = "in-right"; countsRight[value]--; }
+        return `<div class="bar-wrap"><div class="bar ${active ? "active" : ""} ${subsetClass}" style="height:${40 + (value / maxValue) * 150}px;"></div><div class="bar-label">a${index + 1} = ${value}</div></div>`;
+      }).join("");
+    }
+
+    function renderDPTable(step) {
+      if (!state.results) { el.dpTableContainer.innerHTML = ""; return; }
+      const table = step && step.table ? step.table : state.results.dp.table;
+      const target = Math.floor(state.total / 2);
+      const headers = Array.from({ length: target + 1 }, (_, i) => `<th>${i}</th>`).join("");
+      const rows = table.map((row, i) => `<tr><th>i=${i}</th>${row.map((value, s) => {
+        const classes = [];
+        if (value) classes.push("reachable");
+        if (step && step.row === i && step.col === s) classes.push("focus");
+        if (s === target) classes.push("target");
+        return `<td class="${classes.join(" ")}">${value ? "T" : "F"}</td>`;
+      }).join("")}</tr>`).join("");
+      el.dpTableContainer.innerHTML = `<table class="dp-table"><thead><tr><th>i\\s</th>${headers}</tr></thead><tbody>${rows}</tbody></table>`;
+    }
+
+    function renderKkList(step) {
+      const list = step && step.list ? step.list : state.numbers.slice().sort((a, b) => b - a);
+      const pair = step && step.pair ? step.pair.slice() : [];
+      el.kkList.innerHTML = list.map(value => {
+        const idx = pair.indexOf(value);
+        const emph = idx !== -1;
+        if (emph) pair.splice(idx, 1);
+        return `<div class="chip ${emph ? "emphasis" : ""}">${value}</div>`;
+      }).join("");
+    }
+
+    function renderPseudocode(step) {
+      let key = state.algorithm === "comparison" ? "dp" : state.algorithm;
+      el.pseudocodeBox.innerHTML = pseudocode[key].map((line, i) => `<div class="pseudo-line ${step && step.pseudo === i + 1 ? "active" : ""}">${line}</div>`).join("");
+      el.activeAlgoBadge.textContent = labelForMode(key);
+    }
+
+    function drawGrowthChart() {
+      const svg = el.growthChart;
+      const width = 720, height = 240, pad = 34;
+      const sizes = [2, 4, 6, 8, 10, 12];
+      const values = sizes.map(n => ({ n, brute: Math.pow(2, n), dp: n * Math.max(state.target || 1, 1), kk: Math.max(n * Math.log2(Math.max(n, 2)), 1) }));
+      const maxY = Math.max(...values.flatMap(v => [v.brute, v.dp, v.kk]));
+      const sx = n => pad + (n - sizes[0]) / (sizes[sizes.length - 1] - sizes[0]) * (width - pad * 2);
+      const sy = v => height - pad - (v / maxY) * (height - pad * 2);
+      const path = key => values.map((v, i) => `${i === 0 ? "M" : "L"} ${sx(v.n)} ${sy(v[key])}`).join(" ");
+      svg.innerHTML = `<rect x="0" y="0" width="${width}" height="${height}" fill="transparent"></rect>
+        <line x1="${pad}" y1="${height-pad}" x2="${width-pad}" y2="${height-pad}" stroke="rgba(255,255,255,0.25)"></line>
+        <line x1="${pad}" y1="${pad}" x2="${pad}" y2="${height-pad}" stroke="rgba(255,255,255,0.25)"></line>
+        ${sizes.map(n => `<text x="${sx(n)}" y="${height-10}" fill="#a9c4df" text-anchor="middle" font-size="11">${n}</text>`).join("")}
+        <path d="${path("brute")}" fill="none" stroke="#ff7d7d" stroke-width="3"></path>
+        <path d="${path("dp")}" fill="none" stroke="#58c4dd" stroke-width="3"></path>
+        <path d="${path("kk")}" fill="none" stroke="#9ee37d" stroke-width="3"></path>
+        <text x="${width-128}" y="34" fill="#ff7d7d" font-size="12">Brute force O(2^n)</text>
+        <text x="${width-128}" y="52" fill="#58c4dd" font-size="12">DP O(n * target)</text>
+        <text x="${width-128}" y="70" fill="#9ee37d" font-size="12">K-K heuristic</text>`;
+    }
+
+    function drawMiniSplitChart(svg, leftSum, rightSum, diff, exact) {
+      const width = 220, height = 120, pad = 18;
+      const max = Math.max(leftSum, rightSum, 1);
+      const h1 = (leftSum / max) * 70;
+      const h2 = (rightSum / max) * 70;
+      const color = diff === 0 ? "#9ee37d" : exact ? "#58c4dd" : "#ffb84d";
+      svg.innerHTML = `
+        <rect x="0" y="0" width="${width}" height="${height}" fill="transparent"></rect>
+        <line x1="${pad}" y1="${height-pad}" x2="${width-pad}" y2="${height-pad}" stroke="rgba(255,255,255,0.2)"></line>
+        <rect x="45" y="${height-pad-h1}" width="44" height="${h1}" rx="10" fill="#7fd46a"></rect>
+        <rect x="130" y="${height-pad-h2}" width="44" height="${h2}" rx="10" fill="#ffb84d"></rect>
+        <text x="67" y="${height-6}" font-size="11" fill="#a9c4df" text-anchor="middle">Left</text>
+        <text x="152" y="${height-6}" font-size="11" fill="#a9c4df" text-anchor="middle">Right</text>
+        <text x="${width/2}" y="16" font-size="12" fill="${color}" text-anchor="middle">diff = ${diff}</text>
+      `;
+    }
+
+    function drawReductionDiagram() {
+      const svg = el.reductionDiagram;
+      if (!svg) return;
+      svg.innerHTML = `
+        <rect x="14" y="46" width="112" height="66" rx="14" fill="rgba(88,196,221,0.14)" stroke="rgba(88,196,221,0.5)"></rect>
+        <rect x="204" y="30" width="116" height="98" rx="14" fill="rgba(255,184,77,0.12)" stroke="rgba(255,184,77,0.5)"></rect>
+        <rect x="394" y="46" width="112" height="66" rx="14" fill="rgba(158,227,125,0.14)" stroke="rgba(158,227,125,0.5)"></rect>
+        <text x="70" y="72" fill="#eef6ff" font-size="14" text-anchor="middle">Subset Sum</text>
+        <text x="70" y="92" fill="#a9c4df" font-size="12" text-anchor="middle">(S, t)</text>
+        <text x="262" y="58" fill="#eef6ff" font-size="14" text-anchor="middle">Build Partition</text>
+        <text x="262" y="80" fill="#a9c4df" font-size="12" text-anchor="middle">double each input</text>
+        <text x="262" y="98" fill="#a9c4df" font-size="12" text-anchor="middle">add 2σ - 2t + 1</text>
+        <text x="262" y="116" fill="#a9c4df" font-size="12" text-anchor="middle">add 2t + 1</text>
+        <text x="450" y="72" fill="#eef6ff" font-size="14" text-anchor="middle">Partition</text>
+        <text x="450" y="92" fill="#a9c4df" font-size="12" text-anchor="middle">equal split?</text>
+        <text x="70" y="138" fill="#58c4dd" font-size="11" text-anchor="middle">source instance</text>
+        <text x="262" y="148" fill="#ffb84d" font-size="11" text-anchor="middle">polynomial-time reduction</text>
+        <text x="450" y="138" fill="#9ee37d" font-size="11" text-anchor="middle">YES iff subset sums to t</text>
+        <line x1="126" y1="79" x2="204" y2="79" stroke="#58c4dd" stroke-width="3"></line>
+        <polygon points="204,79 192,72 192,86" fill="#58c4dd"></polygon>
+        <line x1="320" y1="79" x2="394" y2="79" stroke="#9ee37d" stroke-width="3"></line>
+        <polygon points="394,79 382,72 382,86" fill="#9ee37d"></polygon>
+      `;
+    }
+
+    function refreshSummary() {
+      const { bf, dp, kk } = state.results;
+      const noExact = state.total % 2 !== 0 || !dp.exact;
+      el.bfMetric.textContent = `Subset checks: ${bf.operations}`;
+      el.dpMetric.textContent = `Table cells: ${dp.operations}`;
+      el.kkMetric.textContent = `Differencing steps: ${kk.operations}`;
+      el.imbalanceMetric.textContent = Math.min(bf.best.diff, dp.best.diff, kk.imbalance);
+      el.compareBf.textContent = `Best difference = ${bf.best.diff}. Left ${bf.best.leftSum}, right ${bf.best.rightSum}.`;
+      el.compareDp.textContent = dp.exact ? `Exact equal partition found at target ${state.target}.` : `Closest reachable subset sum is ${dp.best.target}, so difference = ${dp.best.diff}.`;
+      el.compareKk.textContent = `Heuristic final imbalance = ${kk.imbalance}.`;
+      el.compareTakeaway.textContent = kk.imbalance === bf.best.diff ? "On this input, the heuristic matches the optimal answer." : "On this input, the heuristic is fast but not perfectly optimal.";
+      el.compareBfSplit.textContent = `{${bf.best.left.join(", ")}} vs {${bf.best.right.join(", ")}}`;
+      el.compareDpSplit.textContent = `{${dp.best.left.join(", ")}} vs {${dp.best.right.join(", ")}}`;
+      el.compareQuality.innerHTML = kk.imbalance === bf.best.diff
+        ? `<span class="callout-good">Heuristic matched the optimal difference.</span>`
+        : `<span class="callout-bad">Heuristic missed the optimal difference by ${kk.imbalance - bf.best.diff}.</span>`;
+      el.compareCounterexample.innerHTML = kk.imbalance === bf.best.diff
+        ? `This run is a <span class="callout-good">good-case</span> heuristic example. Use preset <span class="callout-warn">8, 7, 6, 5, 4</span> or your own inputs to look for a miss.`
+        : `This run is a <span class="callout-bad">counterexample</span>: the heuristic is not optimal here, even though it is much faster.`;
+      el.noSolutionBox.innerHTML = noExact
+        ? (state.total % 2 !== 0
+            ? `NO equal partition exists here because the total sum is <span class="callout-bad">odd</span> (${state.total}), so it cannot be split into two equal integers.`
+            : `NO exact equal partition exists because total/2 = ${state.target} is <span class="callout-bad">not reachable</span> in the DP table. The closest subset sum found is ${dp.best.target}.`)
+        : `YES solution: the tool found an <span class="callout-good">exact equal partition</span>, so both subsets sum to ${state.target}.`;
+      el.kkExplainBox.innerHTML = kk.imbalance === 0
+        ? `Karmarkar-Karp worked perfectly on this input: repeated differencing reduced the residue to <span class="callout-good">0</span>.`
+        : `Karmarkar-Karp keeps cancelling the two largest values. It is <span class="callout-warn">fast</span>, but the final residue ${kk.imbalance} shows that greedy choices do not always produce a perfect split.`;
+      el.proofSentenceBox.textContent = "Partition is in NP because if someone gives us a candidate subset, we can sum both sides and check equality in polynomial time.";
+      el.counterexampleBox.innerHTML = kk.imbalance === bf.best.diff
+        ? `This current input is not a counterexample because the heuristic matched the exact answer. Try <span class="callout-warn">8, 7, 6, 5, 4</span> or a custom larger set and compare again.`
+        : `Counterexample found: the exact methods achieve difference ${bf.best.diff}, but Karmarkar-Karp returns ${kk.imbalance}. This shows the heuristic can be suboptimal.`;
+      el.reductionExplainBox.textContent = "Read the diagram from left to right: start with (S, t), double every original number, add two odd gadget values, then solve Partition on the new set.";
+      el.presentationLineBox.textContent = dp.exact
+        ? "For this input, DP and brute force both confirm an exact partition, while the heuristic can be compared for speed."
+        : "For this input, the exact methods show no perfect split, which is useful when explaining the NO-solution case and heuristic residue.";
+      drawMiniSplitChart(el.bfMiniChart, bf.best.leftSum, bf.best.rightSum, bf.best.diff, true);
+      drawMiniSplitChart(el.dpMiniChart, dp.best.leftSum, dp.best.rightSum, dp.best.diff, dp.exact);
+      drawGrowthChart();
+    }
+
+    function renderStep(step) {
+      renderBars(state.numbers, step);
+      renderKkList(step);
+      renderDPTable(step);
+      renderPseudocode(step);
+      el.modeBadge.textContent = labelForMode(state.algorithm) + " View";
+      el.stepExplanation.textContent = step ? step.message : "Choose an algorithm and build steps.";
+      el.stepCounter.textContent = state.steps.length ? `${Math.max(state.stepIndex + 1, 0)} / ${state.steps.length}` : "0 / 0";
+      el.opsCounter.textContent = step ? step.ops : 0;
+      el.dpProgressBadge.textContent = step && typeof step.row === "number" ? `row ${step.row}, sum ${step.col}` : "row 0, sum 0";
+      if (step && typeof step.diff === "number") el.imbalanceMetric.textContent = step.diff;
+      el.statusBox.textContent = step ? step.message : "Ready. Build steps to begin.";
+    }
+
+    function resetVisuals() {
+      renderBars(state.numbers, null);
+      renderKkList(null);
+      renderDPTable(null);
+      renderPseudocode(null);
+      el.stepExplanation.textContent = "Choose an algorithm and build steps. Explanations will use the current input values.";
+      el.stepCounter.textContent = "0 / 0";
+      el.opsCounter.textContent = "0";
+      el.dpProgressBadge.textContent = "row 0, sum 0";
+    }
+
+    function stopPlayback() {
+      state.playing = false;
+      if (state.timer) clearInterval(state.timer);
+      state.timer = null;
+    }
+
+    function updateControls() {
+      const hasSteps = state.steps.length > 0;
+      el.stepBtn.disabled = !hasSteps;
+      el.playBtn.disabled = !hasSteps;
+      el.pauseBtn.disabled = !hasSteps;
+      el.resetBtn.disabled = !hasSteps;
+    }
+
+    function nextStep() {
+      if (!state.steps.length) return;
+      if (state.stepIndex < state.steps.length - 1) {
+        state.stepIndex++;
+        renderStep(state.steps[state.stepIndex]);
+      } else {
+        stopPlayback();
+        el.statusBox.textContent = "Reached the final step.";
+      }
+    }
+
+    function playSteps() {
+      if (!state.steps.length || state.playing) return;
+      state.playing = true;
+      state.timer = setInterval(() => {
+        if (state.stepIndex >= state.steps.length - 1) { stopPlayback(); return; }
+        nextStep();
+      }, 900 / state.speed);
+    }
+
+    function resetPlayback() {
+      stopPlayback();
+      state.stepIndex = -1;
+      resetVisuals();
+      if (state.results) refreshSummary();
+      el.statusBox.textContent = "Reset complete.";
+    }
+
+    function buildSteps() {
+      const numbers = parseInput();
+      if (!numbers.length) { el.statusBox.textContent = "Please enter at least one positive integer."; return; }
+      state.algorithm = el.algorithmSelect.value;
+      state.results = buildAllResults(numbers);
+      state.steps = choosePrimarySteps();
+      state.stepIndex = -1;
+      stopPlayback();
+      refreshSummary();
+      resetVisuals();
+      updateControls();
+      el.statusBox.textContent = `Built ${state.steps.length} steps for ${labelForMode(state.algorithm)}.`;
+    }
+
+    el.numberInput.addEventListener("input", () => { parseInput(); renderBars(state.numbers, null); drawGrowthChart(); });
+    el.presetSelect.addEventListener("change", () => { el.numberInput.value = el.presetSelect.value; parseInput(); renderBars(state.numbers, null); });
+    el.algorithmSelect.addEventListener("change", () => {
+      state.algorithm = el.algorithmSelect.value;
+      if (state.results) { state.steps = choosePrimarySteps(); state.stepIndex = -1; resetVisuals(); updateControls(); }
+    });
+    el.speedRange.addEventListener("input", () => {
+      state.speed = Number(el.speedRange.value);
+      el.speedLabel.textContent = state.speed.toFixed(2).replace(/\.00$/, "") + "x";
+      if (state.playing) { stopPlayback(); playSteps(); }
+    });
+    el.buildBtn.addEventListener("click", buildSteps);
+    el.stepBtn.addEventListener("click", nextStep);
+    el.playBtn.addEventListener("click", playSteps);
+    el.pauseBtn.addEventListener("click", stopPlayback);
+    el.resetBtn.addEventListener("click", resetPlayback);
+    el.exampleBtn.addEventListener("click", () => { el.numberInput.value = el.presetSelect.value; buildSteps(); });
+
+    parseInput();
+    drawReductionDiagram();
+    drawGrowthChart();
+    renderBars(state.numbers, null);
+    renderKkList(null);
+    renderDPTable(null);
+    renderPseudocode(null);
+    updateControls();
+  </script>
+</body>
+</html>
